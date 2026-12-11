@@ -1,0 +1,6 @@
+.build/
+build/
+._*
+.DS_Store
+*.dmg
+.swiftpm/

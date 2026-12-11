@@ -1,0 +1,20 @@
+EDITAI KURULUMU
+===============
+
+1. "Editai" simgesini yandaki "Uygulamalar" klasörüne sürükleyin.
+2. Uygulamalar klasöründen Editai'yi açın.
+
+Gereksinim: Apple Silicon (M1 ve sonrası) işlemcili Mac, macOS 26 veya üstü.
+
+İLK AÇILIŞTA "Apple doğrulayamadı" UYARISI ÇIKARSA
+---------------------------------------------------
+Bu sürüm henüz Apple tarafından onaylanmış (notarize) bir Developer ID ile
+imzalanmadıysa macOS ilk açılışta uyarı verir. Bir kez şu adımları izleyin:
+
+  • Sistem Ayarları › Gizlilik ve Güvenlik › en altta "Editai engellendi"
+    satırının yanındaki "Yine de Aç" düğmesine basın, ardından "Aç"ı onaylayın.
+
+Bu işlem yalnızca ilk açılışta gerekir.
+
+Yazı tipleri: Uygulamayla gelen Google Fonts ailelerinin lisansları
+Editai.app/Contents/Resources/Fonts/licenses klasöründedir (SIL OFL / Apache 2.0).
