@@ -20,7 +20,7 @@ Apple Silicon Mac'ler için yerel (Swift + AVFoundation + Metal) video düzenlem
 - **Skoplar** paneli: Luma dalga formu, RGB parade, vektörskop, histogram.
 
 ## Zaman çizelgesi
-- Ayrı video (V1, V2, V3…) ve ses (A1, A2, A3…) izleri; iz ekle/sil, gizle, kilitle, sessiz, solo.
+- Ayrı video (V1, V2, V3…) ve ses (A1, A2, A3…) izleri; iz ekle/sil, gizle, kilitle, sessiz, solo. Kilitli izin içeriği hiçbir işlemle değişmez (kesme, taşıma, efekt, Efekt Kontrolleri).
 - Sürükle-bırak, kırpma (kenarlar), ⌘ ile dalga kırpma, ⌥ ile çoğaltarak taşıma, mıknatıs, bağlantılı görüntü/ses, seçim dörtgeni, jilet aracı.
 - Oynatma kafasını veya klibi kenara çekince zaman çizelgesi otomatik kayar.
 - I / O ile giriş–çıkış aralığı → **yalnızca o aralığı render al** (⇧⌘E).

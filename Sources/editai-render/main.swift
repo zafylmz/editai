@@ -11,7 +11,7 @@ import EditaiCore
 
 let args = Array(CommandLine.arguments.dropFirst())
 func arg(_ k: String) -> String? { if let i = args.firstIndex(of: k), i + 1 < args.count { return args[i + 1] }; return nil }
-let valued: Set<String> = ["--gain", "--loud", "--reverse", "--proxy", "--preset", "--out", "--range", "--frame", "--png", "--fonts", "--size", "--lutsheet", "--at", "--cubes"]
+let valued: Set<String> = ["--gain", "--loud", "--reverse", "--proxy", "--preset", "--out", "--range", "--frame", "--png", "--fonts", "--size", "--lutsheet", "--at", "--cubes", "--open"]
 var inputs: [URL] = []
 var skip = false
 for (i, a) in args.enumerated() {
@@ -88,6 +88,13 @@ if args.contains("--presets") {
     exit(0)
 }
 
+// Kayıtlı .editai projesini aç (kurulum ve render testleri için).
+if let f = arg("--open") {
+    struct PF: Decodable { var project: Project }
+    p = try JSONDecoder().decode(PF.self, from: Data(contentsOf: URL(fileURLWithPath: f))).project
+    print("Proje açıldı: \(p.videoTracks.map(\.clips.count)) video, \(p.audioTracks.map(\.clips.count)) ses klibi, \(String(format: "%.2f", p.duration)) sn")
+}
+
 var cursor = 0.0
 var prevVideo: UUID?
 for url in inputs {
@@ -122,7 +129,7 @@ for url in inputs {
         p.audioTracks[1].clips.append(a)
     }
 }
-if args.contains("--demo") || inputs.isEmpty {
+if args.contains("--demo") || (inputs.isEmpty && arg("--open") == nil) {
     let dur = max(cursor, 6)
     if inputs.isEmpty {
         var c = Clip(kind: .color, name: "Renk", start: 0, duration: dur); c.color1 = RGBA(0.1, 0.12, 0.4); c.color2 = RGBA(0.9, 0.3, 0.4)

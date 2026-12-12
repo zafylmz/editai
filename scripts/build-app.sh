@@ -5,7 +5,7 @@
 #   EDITAI_SIGN_ID="Developer ID Application: Ad Soyad (TAKIMID)"  → bu kimlikle imzalar (yoksa ad-hoc imza)
 #   EDITAI_NOTARY_PROFILE="editai-notary"                          → xcrun notarytool ile onaylatır ve damgalar
 set -euo pipefail
-VERSION="${EDITAI_VERSION:-1.1.0}"
+VERSION="${EDITAI_VERSION:-1.1.1}"
 BUILD="${EDITAI_BUILD:-1}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$HOME/Library/Caches/Editai"

@@ -122,7 +122,14 @@ final class EditorModel {
     func edit(_ name: String, coalesce: String? = nil, _ body: (inout Project) -> Void) {
         var p = project
         body(&p)
+        p.removeSlivers()
         guard p != project else { return }
+        // Kilitli izler hiçbir işlemle değişmez (taşıma, kesme, efekt, denetçi…): işlemi tümden reddet.
+        if let name = p.lockViolation(from: project) {
+            flash("\(name) izi kilitli — değişiklik yapılmadı (kilidi iz başlığından açın)")
+            NSSound.beep()
+            return
+        }
         let now = Date()
         if let c = coalesce, c == lastCoalesce, now.timeIntervalSince(lastEditTime) < 1.5 {
             // Aynı sürükleme: önceki geri alma kaydını koru.
@@ -356,8 +363,12 @@ final class EditorModel {
     }
 
     func applyEffectInstance(_ e: EffectInstance, name: String, to ids: Set<UUID>? = nil) {
-        let targets = (ids ?? selection).filter { project.clip($0)?.isVisual == true }
-        guard !targets.isEmpty else { flash("Efekt uygulamak için bir görüntü klibi seçin ya da efekti boş bir V izine bırakıp ayar katmanı oluşturun"); return }
+        let all = (ids ?? selection).filter { project.clip($0)?.isVisual == true }
+        let targets = unlocked(all)
+        guard !targets.isEmpty else {
+            flash(all.isEmpty ? "Efekt uygulamak için bir görüntü klibi seçin ya da efekti boş bir V izine bırakıp ayar katmanı oluşturun" : "Seçili klipler kilitli izde — efekt uygulanmadı")
+            return
+        }
         edit("\(name) efekti") { p in for t in targets { p.update(t) { var n = e; n.id = UUID(); $0.effects.append(n) } } }
         flash("\(name) uygulandı")
     }
@@ -427,7 +438,7 @@ final class EditorModel {
         let t = project.frameSnap(playhead)
         func spans(_ c: Clip) -> Bool { c.start < t - eps && c.end > t + eps }
         var ids = Set<UUID>()
-        if !all { ids = linked(selection).filter { id in project.clip(id).map(spans) ?? false } }
+        if !all { ids = unlocked(linked(selection)).filter { id in project.clip(id).map(spans) ?? false } }
         if ids.isEmpty {
             let tracks: [Track] = (project.videoTracks + project.audioTracks).filter { !$0.locked }
             for tr in tracks { for c in tr.clips where spans(c) { ids.insert(c.id) } }
@@ -440,7 +451,8 @@ final class EditorModel {
 
     func split(clip id: UUID, at t0: Double) {
         let t = project.frameSnap(t0)
-        let ids = linked([id])
+        let ids = unlocked(linked([id]))
+        guard !ids.isEmpty else { flash("Bu iz kilitli — kesilemez"); return }
         edit("Jilet") { p in _ = p.split(ids: Array(ids), at: t) }
     }
 
@@ -782,7 +794,9 @@ final class EditorModel {
         do {
             let f = try JSONDecoder().decode(ProjectFile.self, from: Data(contentsOf: url))
             undoStack.removeAll(); redoStack.removeAll()
-            project = f.project; media = f.media; selection = []; projectURL = url; dirty = false
+            var pr = f.project
+            let slivers = pr.removeSlivers(includeLocked: true)
+            project = pr; media = f.media; selection = []; projectURL = url; dirty = slivers > 0
             UserDefaults.standard.set(url.path, forKey: "editai.lastProject")
             NSDocumentController.shared.noteNewRecentDocumentURL(url)
             let missing = media.filter { !FileManager.default.fileExists(atPath: $0.url.path) }

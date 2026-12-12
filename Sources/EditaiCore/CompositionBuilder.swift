@@ -72,7 +72,8 @@ public enum CompositionBuilder {
             var subs: [(AVMutableCompositionTrack, Double)] = []
             let clips = track.clips
             for (i, c) in clips.enumerated() where c.kind == .video {
-                guard let orig = c.mediaURL else { continue }
+                // Sıfır uzunlukta parça AVFoundation'da tüm kurulumu düşürür (-11800): atla.
+                guard let orig = c.mediaURL, c.duration > 0.001, c.outPoint - c.inPoint > 0.001 else { continue }
                 let px = proxies[orig]
                 let url = px?.url ?? orig
                 guard let (srcTrack, pref) = try await assets.videoTrack(url) else { throw EditaiError.noVideoTrack(url.lastPathComponent) }
@@ -109,7 +110,7 @@ public enum CompositionBuilder {
             var boost: [ObjectIdentifier: Double] = [:]
             var subClips: [ObjectIdentifier: [Clip]] = [:]
             for c in track.clips.sorted(by: { $0.start < $1.start }) where c.kind == .audio {
-                guard let url = c.mediaURL, let srcTrack = try await assets.audioTrack(url) else { continue }
+                guard c.duration > 0.001, c.outPoint - c.inPoint > 0.001, let url = c.mediaURL, let srcTrack = try await assets.audioTrack(url) else { continue }
                 var slot = subs.firstIndex { $0.1 <= c.start + 1e-6 }
                 if slot == nil {
                     guard let t = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { continue }

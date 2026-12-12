@@ -66,6 +66,13 @@ struct InspectorPanel: View {
     var body: some View {
         if let c = model.focused {
             ScrollView {
+                let locked = model.unlocked([c.id]).isEmpty
+                if locked {
+                    Label("Bu klip kilitli bir izde — değiştirmek için iz başlığındaki kilidi açın", systemImage: "lock.fill")
+                        .font(.system(size: 11)).foregroundStyle(.white)
+                        .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.red.opacity(0.35))
+                }
                 VStack(alignment: .leading, spacing: 0) {
                     ClipInfoHeader(clip: c)
                     if c.kind == .text { section("text", "Yazı") { TextInspector(clip: c) } }
@@ -82,6 +89,8 @@ struct InspectorPanel: View {
                     if c.kind == .video || c.kind == .audio { section("speed", "Hız") { SpeedInspector(clip: c) } }
                     if c.isVisual { section("effects", "Video efektleri  ·  \(c.effects.count)") { EffectsInspector(clip: c) } }
                 }
+                .disabled(locked)
+                .opacity(locked ? 0.55 : 1)
             }
         } else {
             VStack(spacing: 8) {

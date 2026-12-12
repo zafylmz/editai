@@ -55,16 +55,20 @@ extension Project {
     /// Bir izde [a, b) aralığını boşaltır (üzerine yazma). Kenardaki klipler kırpılır, ortadakiler bölünür.
     mutating func clearRange(_ k: TrackKind, _ ti: Int, _ a: Double, _ b: Double, except: Set<UUID> = []) {
         guard ti < tracks(k).count, b > a + eps else { return }
+        let slop = 0.5 / max(1, fps)
         withTracks(k) { ts in
             var out: [Clip] = []
             for c in ts[ti].clips {
-                if except.contains(c.id) || c.end <= a + eps || c.start >= b - eps { out.append(c); continue }
-                if c.start >= a - eps && c.end <= b + eps { continue }
-                if c.start < a && c.end > b {
+                if except.contains(c.id) || c.end <= a + slop || c.start >= b - slop { out.append(c); continue }
+                // Aralığın dışında kalan anlamlı (yarım kareden uzun) parça var mı? Kayan nokta farkı yüzünden
+                // sıfır uzunlukta "kırıntı" klip bırakmamak için katı karşılaştırma yerine pay kullan.
+                let keepHead = c.start < a - slop, keepTail = c.end > b + slop
+                if !keepHead && !keepTail { continue }
+                if keepHead && keepTail {
                     var l = c; l.trimTail(to: a); l.transitionOut = nil
                     var r = c; r.id = UUID(); r.trimHead(to: b); r.transitionIn = nil
                     out += [l, r]
-                } else if c.start < a {
+                } else if keepHead {
                     var l = c; l.trimTail(to: a); l.transitionOut = nil; out.append(l)
                 } else {
                     var r = c; r.trimHead(to: b); r.transitionIn = nil; out.append(r)
@@ -178,6 +182,33 @@ extension Project {
     }
 
     func frameSnap(_ t: Double) -> Double { (t * fps).rounded() / fps }
+
+    /// Kilitli olup (önce de kilitli olan) içeriği değişen ilk izin adı: kilitli iz hiçbir işlemle değişmemeli.
+    func lockViolation(from old: Project) -> String? {
+        for k in [TrackKind.video, .audio] {
+            for nt in tracks(k) where nt.locked {
+                if let ot = old.tracks(k).first(where: { $0.id == nt.id }), ot.locked, ot.clips != nt.clips { return nt.name }
+            }
+        }
+        return nil
+    }
+
+    /// Yarım kareden kısa (görünmez) klipleri siler; bunlar önizleme/render kurulumunu bozar.
+    @discardableResult
+    mutating func removeSlivers(includeLocked: Bool = false) -> Int {
+        let minDur = 0.5 / max(1, fps)
+        var n = 0
+        for k in [TrackKind.video, .audio] {
+            withTracks(k) { ts in
+                for i in ts.indices where includeLocked || !ts[i].locked {
+                    let before = ts[i].clips.count
+                    ts[i].clips.removeAll { $0.duration < minDur }
+                    n += before - ts[i].clips.count
+                }
+            }
+        }
+        return n
+    }
 }
 
 extension Track {
