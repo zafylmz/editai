@@ -6,7 +6,7 @@ Apple Silicon Mac'ler için yerel (Swift + AVFoundation + Metal) video düzenlem
 > **Hatalar hâlâ var**; gördükçe düzeltiliyor. Bulduğunuz hatayı *Issues* bölümüne yazabilirsiniz.
 
 ## Kurulum
-[Releases](../../releases/latest) sayfasından `Editai-1.0.0.dmg` dosyasını indirin, açın, Editai'yi Uygulamalar klasörüne sürükleyin.
+[Releases](../../releases/latest) sayfasından en son `Editai-x.y.z.dmg` dosyasını indirin, açın, Editai'yi Uygulamalar klasörüne sürükleyin.
 İlk açılışta "doğrulanamadı" uyarısı çıkarsa: Sistem Ayarları › Gizlilik ve Güvenlik › **Yine de Aç**.
 (Herkese uyarısız dağıtım için Developer ID + notarization gerekir — aşağıya bakın.)
 
@@ -50,6 +50,9 @@ Apple Silicon Mac'ler için yerel (Swift + AVFoundation + Metal) video düzenlem
 - 60+ video efekti (renk düzeltme, eğriler, HSL, LUT (.cube), bulanıklık, keskinlik, stilize, ışık sızıntısı, kenar, glitch, VHS, chroma/luma key, maske, AI kişi ayırma, yüz bulanıklaştırma…), 18 geçiş, ayar katmanı, renk/degrade üreteci.
 - Tüm sayısal parametreler anahtar kare ile canlandırılabilir (kronometre simgesi). Değere **tek tıklayınca** yazılabilir, sürükleyince değişir; her satırda **varsayılana döndür** düğmesi var.
 - Her efektin kendi **opaklığı** (uygulanma oranı) ayarlanabilir.
+- **15 sinematik LUT** (Efektler › Sinematik LUT'lar): Teal & Orange, Bleach Bypass, baskı filmi (2383 tarzı), Eterna, Kodachrome, 800T gece neon, Matrix yeşili, Neo-noir, Western, pastel, Amerikan gecesi, İskandinav kışı, altın saat, 70'ler, moody. Yoğunluk ayarlanır; her biri **.cube olarak kaydedilip** başka programlarda kullanılabilir. Rec.709 görüntü içindir (log çekimde önce kameranın kendi LUT'unu uygulayın).
+- **Kendi LUT'larım**: .cube dosyalarını kitaplığa ekleyin (örn. DJI D-Log M → Rec.709), listeden sürükleyip kullanın.
+- **Ayar katmanı**: LUT'u/efekti boş bir V izine bırakınca altındaki kesilmiş parçaların hepsini kaplayan bir ayar katmanı oluşur; ya da parçaları seçip sağ tık › *Üstüne ayar katmanı ekle*.
 - Uygulamayla birlikte 50 popüler Google Fonts ailesi (Inter, Montserrat, Poppins, Roboto, Bebas Neue, Anton, Playfair Display…) + yazı şablonları ve giriş/çıkış animasyonları.
 
 ## Render

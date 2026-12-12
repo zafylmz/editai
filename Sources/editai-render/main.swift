@@ -11,7 +11,7 @@ import EditaiCore
 
 let args = Array(CommandLine.arguments.dropFirst())
 func arg(_ k: String) -> String? { if let i = args.firstIndex(of: k), i + 1 < args.count { return args[i + 1] }; return nil }
-let valued: Set<String> = ["--gain", "--loud", "--reverse", "--proxy", "--preset", "--out", "--range", "--frame", "--png", "--fonts", "--size"]
+let valued: Set<String> = ["--gain", "--loud", "--reverse", "--proxy", "--preset", "--out", "--range", "--frame", "--png", "--fonts", "--size", "--lutsheet", "--at", "--cubes"]
 var inputs: [URL] = []
 var skip = false
 for (i, a) in args.enumerated() {
@@ -49,6 +49,34 @@ if let f = arg("--reverse"), let r = arg("--range")?.split(separator: ":").compa
     let info = try await MediaProbe.probe(u)
     print(String(format: "Ters dosya: %@ — %.2f sn, %@, %.1f sn sürdü", u.path, info.duration, info.summary, Date().timeIntervalSince(t0)))
     exit(0)
+}
+// LUT kontrol sayfası: girdinin bir karesine 15 sinematik LUT'u uygular ve 4×4 ızgara PNG yazar.
+if let out = arg("--lutsheet"), let src = inputs.first {
+    var base: CIImage
+    if ["jpg", "jpeg", "png", "heic", "tif", "tiff"].contains(src.pathExtension.lowercased()) { base = CIImage(contentsOf: src)! }
+    else {
+        let gen = AVAssetImageGenerator(asset: AVURLAsset(url: src)); gen.appliesPreferredTrackTransform = true
+        gen.maximumSize = CGSize(width: 960, height: 960)
+        base = CIImage(cgImage: try await gen.image(at: CMTime(seconds: Double(arg("--at") ?? "1") ?? 1, preferredTimescale: 600)).image)
+    }
+    let sc = 480 / base.extent.width
+    base = base.transformed(by: .init(scaleX: sc, y: sc)); base = base.transformed(by: .init(translationX: -base.extent.minX, y: -base.extent.minY))
+    let w = base.extent.width, h = base.extent.height
+    let tiles = [("Orijinal", base)] + CineLUTs.looks.map { ($0.name, CineLUTs.apply($0, to: base, amount: 1)) }
+    var sheet = CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: w * 4, height: h * 4))
+    for (i, (_, img)) in tiles.enumerated() {
+        let x = CGFloat(i % 4) * w, y = CGFloat(3 - i / 4) * h
+        sheet = img.cropped(to: base.extent).transformed(by: .init(translationX: x, y: y)).composited(over: sheet)
+    }
+    let ctx = CIContext()
+    try ctx.writePNGRepresentation(of: sheet, to: URL(fileURLWithPath: out), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
+    print("LUT sayfası: \(out) — sıra: " + tiles.map(\.0).joined(separator: " | "))
+    exit(0)
+}
+if let dir = arg("--cubes") {
+    let d = URL(fileURLWithPath: dir); try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+    for lk in CineLUTs.looks { try CineLUTs.cubeText(lk).write(to: d.appendingPathComponent("\(lk.id).cube"), atomically: true, encoding: .utf8) }
+    print("\(CineLUTs.looks.count) .cube yazıldı: \(dir)"); exit(0)
 }
 if let f = arg("--fonts") { print("Yazı tipleri: \(FontLibrary.registerFonts(in: URL(fileURLWithPath: f)).count) aile") }
 

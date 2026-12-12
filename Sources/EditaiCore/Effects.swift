@@ -5,6 +5,7 @@ import Vision
 
 public enum EffectCategory: String, CaseIterable, Sendable {
     case color = "Renk düzeltme"
+    case lut = "Sinematik LUT'lar"
     case blur = "Bulanıklık ve keskinlik"
     case stylize = "Stilize"
     case light = "Işık ve doku"
@@ -194,7 +195,7 @@ public enum EffectRegistry {
     }
     static let byID: [String: EffectDef] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
 
-    public static let all: [EffectDef] = colorEffects + blurEffects + stylizeEffects + lightEffects + distortEffects + keyingEffects + overlayEffects + aiEffects
+    public static let all: [EffectDef] = colorEffects + CineLUTs.effects + blurEffects + stylizeEffects + lightEffects + distortEffects + keyingEffects + overlayEffects + aiEffects
 
     // MARK: Renk
     static let colorEffects: [EffectDef] = [

@@ -44,6 +44,8 @@ final class PreviewEngine {
     private var endObserver: NSObjectProtocol?
     private var seekInFlight = false
     private var pendingSeek: Double?
+    /// Eski bir aramanın (kesilmiş) tamamlanması yenisinin bayrağını temizlemesin.
+    private var seekGen = 0
     private var reverseTimer: Timer?
     var duration: Double = 0
     /// Skoplar için bileştirilmiş kareler.
@@ -129,9 +131,20 @@ final class PreviewEngine {
         player.replaceCurrentItem(with: item)
         transport.building = false
         transport.lastError = nil
+        // Yeni öğe 0. saniyeden başlar: arama bitene kadar zaman göstergesine dokunma (yoksa oynatma kafası başa sıçrar)
+        // ve arama kesilirse kaldığın yere yeniden git.
         let target = min(t, max(0, duration - 0.001))
-        player.seek(to: cm(target), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
-            MainActor.assumeIsolated { if rate != 0 { self?.player.rate = rate } }
+        seekInFlight = true
+        seekGen += 1
+        let gen = seekGen
+        player.seek(to: cm(target), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
+            MainActor.assumeIsolated {
+                guard let self, gen == self.seekGen else { return }
+                self.seekInFlight = false
+                if let p = self.pendingSeek { self.pendingSeek = nil; self.seek(p) }
+                else if !finished || abs(self.player.currentTime().seconds - target) > 0.02 { self.seek(self.transport.time) }
+                if rate != 0 { self.player.rate = rate }
+            }
         }
     }
 
@@ -152,9 +165,11 @@ final class PreviewEngine {
         guard player.currentItem != nil else { return }
         if seekInFlight { pendingSeek = t; return }
         seekInFlight = true
+        seekGen += 1
+        let gen = seekGen
         player.seek(to: cm(min(t, max(0, duration - 0.0001))), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self else { return }
+                guard let self, gen == self.seekGen else { return }
                 self.seekInFlight = false
                 if let p = self.pendingSeek { self.pendingSeek = nil; self.seek(p) }
             }

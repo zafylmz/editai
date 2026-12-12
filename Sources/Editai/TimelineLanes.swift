@@ -372,10 +372,14 @@ struct LaneDropDelegate: DropDelegate {
     @MainActor private func handlePayload(_ s: String, _ loc: CGPoint, insert: Bool) {
         if s.hasPrefix("media:"), let id = UUID(uuidString: String(s.dropFirst(6))), let m = model.mediaInfo(id) {
             handleMedia(m, loc, insert: insert)
-        } else if s.hasPrefix("effect:") {
-            let eid = String(s.dropFirst(7))
-            if let c = clipAt(loc) { model.applyEffect(eid, to: [c.id]); model.selection = model.linked([c.id]); model.focusClip = c.id }
-            else { model.applyEffect(eid) }
+        } else if s.hasPrefix("effect:") || s.hasPrefix("lutfile:") {
+            guard let (e, name) = model.effectInstance(payload: s) else { return }
+            if let c = clipAt(loc), c.kind != .audio {
+                model.applyEffectInstance(e, name: name, to: [c.id]); model.selection = model.linked([c.id]); model.focusClip = c.id
+            } else if let r = tl.row(atY: loc.y, model.project), r.kind == .video {
+                // Boş V izine bırakıldı: altındaki parçaların hepsini kaplayan bir ayar katmanı oluştur.
+                model.addAdjustment(at: tl.time(atX: loc.x), track: r.index, effects: [e], name: name)
+            } else { model.applyEffectInstance(e, name: name) }
         } else if s.hasPrefix("transition:"), let tt = TransitionType(rawValue: String(s.dropFirst(11))) {
             guard let c = clipAt(loc) else { model.flash("Geçişi iki klibin arasına ya da bir klibin başına/sonuna bırakın"); return }
             model.applyTransition(tt, near: tl.time(atX: loc.x), clip: c.id)
@@ -391,7 +395,9 @@ struct LaneDropDelegate: DropDelegate {
                 model.addBeep(at: tl.time(atX: loc.x), audioTrack: r?.kind == .audio ? r?.index : nil)
             case "color": model.addColor()
             case "gradient": model.addGradient()
-            default: model.addAdjustment()
+            default:
+                let r = tl.row(atY: loc.y, model.project)
+                model.addAdjustment(at: tl.time(atX: loc.x), track: r?.kind == .video ? r?.index : nil)
             }
         }
     }
@@ -587,6 +593,9 @@ struct ClipContextMenu: View {
             Menu("Geçiş ekle (sona)") { ForEach(TransitionType.allCases, id: \.self) { t in Button(t.title) { model.applyTransition(t, to: clip.id, edge: 1) } } }
             if clip.transitionIn != nil || clip.transitionOut != nil {
                 Button("Geçişleri kaldır") { model.edit("Geçişleri kaldır") { $0.update(clip.id) { $0.transitionIn = nil; $0.transitionOut = nil } } }
+            }
+            if clip.kind != .adjustment {
+                Button("Üstüne ayar katmanı ekle") { ensureSelected(); model.addAdjustment() }
             }
             if !clip.effects.isEmpty {
                 Button("Tüm efektleri kaldır") { model.edit("Efektleri kaldır") { $0.update(clip.id) { $0.effects = [] } } }

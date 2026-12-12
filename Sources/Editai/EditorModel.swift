@@ -308,18 +308,65 @@ final class EditorModel {
         placeGenerated(c, name: "Degrade ekle")
     }
 
-    func addAdjustment() {
-        let c = Clip(kind: .adjustment, name: "Ayar katmanı", start: 0, duration: max(defaultStillDuration, 5))
-        placeGenerated(c, name: "Ayar katmanı ekle")
+    /// Ayar katmanı ekler ve altındaki görüntüyü kaplayacak şekilde boyutlandırır:
+    /// - `at` verilmezse ve görüntü klipleri seçiliyse: seçili kliplerin baştan sona aralığı,
+    /// - değilse o andaki (kesilmiş parçalar dahil) bitişik klip dizisinin tamamı.
+    /// Katman, kapsadığı kliplerin üstündeki ilk boş V izine yerleşir.
+    func addAdjustment(at time: Double? = nil, track: Int? = nil, effects: [EffectInstance] = [], name: String = "Ayar katmanı") {
+        let vt = project.videoTracks
+        func isBase(_ c: Clip) -> Bool { c.isVisual && c.kind != .adjustment }
+        let sel = time == nil ? selection.compactMap { id -> (Int, Clip)? in
+            guard let l = project.location(of: id), l.kind == .video, let c = project.clip(id), isBase(c) else { return nil }
+            return (l.track, c)
+        } : []
+        var a: Double, b: Double, top: Int
+        if !sel.isEmpty {
+            a = sel.map(\.1.start).min()!; b = sel.map(\.1.end).max()!; top = sel.map(\.0).max()!
+        } else {
+            let t = project.frameSnap(time ?? playhead)
+            // Tüm V izlerindeki görüntü kliplerini zaman aralıklarına çevir, bitişik/çakışanları birleştir.
+            var iv: [(Double, Double)] = vt.flatMap { $0.clips.filter(isBase).map { ($0.start, $0.end) } }.sorted { $0.0 < $1.0 }
+            var merged: [(Double, Double)] = []
+            for x in iv {
+                if let l = merged.last, x.0 <= l.1 + frame * 1.5 { merged[merged.count - 1].1 = max(l.1, x.1) } else { merged.append(x) }
+            }
+            iv = merged
+            if let r = iv.first(where: { t >= $0.0 - eps && t < $0.1 }) { a = r.0; b = r.1 }
+            else { a = t; b = t + max(defaultStillDuration, 5) }
+            top = vt.indices.filter { i in vt[i].clips.contains { isBase($0) && $0.start < b - eps && $0.end > a + eps } }.max() ?? -1
+        }
+        var c = Clip(kind: .adjustment, name: name, start: a, duration: max(frame, b - a))
+        c.effects = effects
+        let from = max(top + 1, track ?? 0)
+        let ti = project.freeTrack(.video, from: from, c.start, c.end) ?? max(from, project.trackCount(.video))
+        edit(effects.isEmpty ? "Ayar katmanı ekle" : "Ayar katmanı (\(name))") { $0.place([(.video, ti, c)], insert: false) }
+        selection = [c.id]; focusClip = c.id
+        flash(String(format: "%@ V%d izine eklendi (%.1f sn) — altındaki tüm görüntüye etki eder", name, ti + 1, c.duration))
+    }
+
+    /// Sürükle-bırak yükünden efekt örneği üretir: "effect:<id>" ya da "lutfile:<yol>".
+    func effectInstance(payload s: String) -> (EffectInstance, String)? {
+        if s.hasPrefix("effect:"), let d = EffectRegistry.def(String(s.dropFirst(7))) { return (EffectRegistry.make(d.id), d.name) }
+        if s.hasPrefix("lutfile:") {
+            let u = URL(fileURLWithPath: String(s.dropFirst(8)))
+            var e = EffectRegistry.make("lut"); e.file = u
+            return (e, u.deletingPathExtension().lastPathComponent)
+        }
+        return nil
+    }
+
+    func applyEffectInstance(_ e: EffectInstance, name: String, to ids: Set<UUID>? = nil) {
+        let targets = (ids ?? selection).filter { project.clip($0)?.isVisual == true }
+        guard !targets.isEmpty else { flash("Efekt uygulamak için bir görüntü klibi seçin ya da efekti boş bir V izine bırakıp ayar katmanı oluşturun"); return }
+        edit("\(name) efekti") { p in for t in targets { p.update(t) { var n = e; n.id = UUID(); $0.effects.append(n) } } }
+        flash("\(name) uygulandı")
     }
 
     // MARK: - Efektler ve geçişler
 
     func applyEffect(_ id: String, to ids: Set<UUID>? = nil) {
-        let targets = (ids ?? selection).filter { project.clip($0)?.isVisual == true }
-        guard !targets.isEmpty, let def = EffectRegistry.def(id) else { flash("Efekt uygulamak için zaman çizelgesinde bir görüntü klibi seçin"); return }
-        edit("\(def.name) efekti") { p in for t in targets { p.update(t) { $0.effects.append(EffectRegistry.make(id)) } } }
-        flash("\(def.name) uygulandı")
+        guard let def = EffectRegistry.def(id) else { return }
+        applyEffectInstance(EffectRegistry.make(id), name: def.name, to: ids)
     }
 
     /// Geçişi klibin girişine (öncesinde bitişik klip varsa kesmeye) ya da çıkışına uygular.
@@ -407,9 +454,12 @@ final class EditorModel {
             guard let a = pts.filter({ $0 < t - eps }).max() else { return }
             edit("Dalga kırpma (önceki)") { $0.rippleRemove(a, t) }
             seek(a)
+            flash(String(format: "Önceki kesmeden buraya kadar %.1f sn silindi, boşluk kapatıldı", t - a))
         } else {
             guard let b = pts.filter({ $0 > t + eps }).min() else { return }
             edit("Dalga kırpma (sonraki)") { $0.rippleRemove(t, b) }
+            seek(t)
+            flash(String(format: "Buradan sonraki kesmeye kadar %.1f sn silindi, boşluk kapatıldı", b - t))
         }
     }
 

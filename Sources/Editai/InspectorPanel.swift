@@ -553,6 +553,11 @@ struct EffectsInspector: View {
                                                                    set: { v in mutate(cd.label, i, coalesce: "\(e.id)-\(cd.key)") { $0.colors[cd.key] = RGBA(v) } }), supportsOpacity: true).labelsHidden()
                             }
                         }
+                        if let lk = CineLUTs.look(String(e.type.dropFirst(5))), e.type.hasPrefix("cine.") {
+                            Text(lk.detail).font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            Button(".cube olarak kaydet…") { saveCube(lk) }.controlSize(.small)
+                                .help("Bu görünümü başka programlarda (Premiere, DaVinci, Final Cut) kullanmak için 33³ .cube LUT olarak kaydeder")
+                        }
                         if def.usesFile {
                             LabeledRow(label: "LUT dosyası") {
                                 Button(e.file?.lastPathComponent ?? ".cube seç…") { pickLUT(i) }.controlSize(.small)
@@ -600,6 +605,15 @@ struct EffectsInspector: View {
         }
     }
     func remove(_ i: Int) { model.setClip(clip.id, "Efekti kaldır") { c in if i < c.effects.count { c.effects.remove(at: i) } } }
+
+    func saveCube(_ lk: CineLook) {
+        let p = NSSavePanel()
+        p.allowedContentTypes = [UTType(filenameExtension: "cube") ?? .data]
+        p.nameFieldStringValue = "Editai - \(lk.name).cube"
+        guard p.runModal() == .OK, let u = p.url else { return }
+        do { try CineLUTs.cubeText(lk).write(to: u, atomically: true, encoding: .utf8); EditorModel.shared.flash("LUT kaydedildi: \(u.lastPathComponent)") }
+        catch { EditorModel.shared.flash("Kaydedilemedi: \(error.localizedDescription)") }
+    }
 
     func pickLUT(_ i: Int) {
         let p = NSOpenPanel()
